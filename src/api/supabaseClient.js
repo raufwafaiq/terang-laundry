@@ -39,21 +39,37 @@ export async function loginWithGoogle() {
   return data;
 }
 
-export async function loginWithEmail(email, password) {
-  if (isAdminEmail(email)) {
+export async function loginClient(emailOrCredentials, passwordArg) {
+  const email =
+    typeof emailOrCredentials === 'object' && emailOrCredentials !== null
+      ? emailOrCredentials.email
+      : emailOrCredentials;
+  const password =
+    typeof emailOrCredentials === 'object' && emailOrCredentials !== null
+      ? emailOrCredentials.password
+      : passwordArg;
+
+  const cleanEmail = (email || '').trim();
+
+  if (!cleanEmail || !password) {
+    throw new Error('Email dan kata sandi wajib diisi.');
+  }
+
+  if (isAdminEmail(cleanEmail)) {
     throw new Error('Akun admin tidak diizinkan masuk melalui halaman pelanggan.');
   }
 
   const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim(),
+    email: cleanEmail,
     password,
   });
 
   if (error) {
-    if (error.message.toLowerCase().includes('invalid login credentials')) {
+    const msg = error.message.toLowerCase();
+    if (msg.includes('invalid login credentials')) {
       throw new Error('Email atau kata sandi salah. Silakan periksa kembali.');
     }
-    if (error.message.toLowerCase().includes('email not confirmed')) {
+    if (msg.includes('email not confirmed')) {
       throw new Error('Email belum dikonfirmasi. Silakan cek kotak masuk email Anda.');
     }
     throw new Error(error.message);
@@ -67,17 +83,34 @@ export async function loginWithEmail(email, password) {
   return data.user;
 }
 
-export async function registerWithEmail(fullName, email, password) {
-  if (isAdminEmail(email)) {
+export const loginWithEmail = loginClient;
+
+export async function registerClient(fullNameOrPayload, emailArg, passwordArg) {
+  const fullName =
+    typeof fullNameOrPayload === 'object' && fullNameOrPayload !== null
+      ? fullNameOrPayload.fullName || fullNameOrPayload.name
+      : fullNameOrPayload;
+  const email =
+    typeof fullNameOrPayload === 'object' && fullNameOrPayload !== null
+      ? fullNameOrPayload.email
+      : emailArg;
+  const password =
+    typeof fullNameOrPayload === 'object' && fullNameOrPayload !== null
+      ? fullNameOrPayload.password
+      : passwordArg;
+
+  const cleanEmail = (email || '').trim();
+
+  if (isAdminEmail(cleanEmail)) {
     throw new Error('Email ini terdaftar sebagai admin dan tidak dapat digunakan untuk akun pelanggan.');
   }
 
   const { data, error } = await supabase.auth.signUp({
-    email: email.trim(),
+    email: cleanEmail,
     password,
     options: {
       data: {
-        full_name: fullName.trim(),
+        full_name: (fullName || '').trim(),
       },
     },
   });
@@ -91,6 +124,8 @@ export async function registerWithEmail(fullName, email, password) {
 
   return data;
 }
+
+export const registerWithEmail = registerClient;
 
 export async function logoutClient() {
   await supabase.auth.signOut();

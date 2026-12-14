@@ -1,340 +1,277 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { getOrderByCode, subscribeToRealtimeOrders } from '../../api/supabaseClient';
-import OrderProgressTracker from '../../components/OrderProgressTracker';
-import { SearchIcon } from '../../components/Icons';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import ClientNavbar from '../../components/ClientNavbar';
+import Footer from '../../components/Footer';
+import { ShirtIcon, SearchIcon } from '../../components/Icons';
+import {
+  SERVICES,
+  PROGRESS_STEPS,
+  formatRupiah,
+  getStatusBadgeStyle
+} from '../../constants/laundryData';
 
-export default function HomePage() {
-  const [searchCode, setSearchCode] = useState('');
-  const [trackedOrder, setTrackedOrder] = useState(null);
-  const [notFound, setNotFound] = useState(false);
-  const [isSearching, setIsSearching] = useState(false);
+export default function HomePage({ orders, onInspectOrder }) {
+  const [trackingCode, setTrackingCode] = useState('');
+  const [inlineTrackedCode, setInlineTrackedCode] = useState('');
+  const [trackingError, setTrackingError] = useState('');
+  const navigate = useNavigate();
 
-  const handleTrack = async (e) => {
-    if (e) e.preventDefault();
-    const trimmedCode = searchCode.trim();
-    if (!trimmedCode) return;
+  // Objek pesanan yang dilacak secara real-time di halaman Home
+  const liveTrackedOrder = inlineTrackedCode
+    ? orders.find((o) => o.order_code.toUpperCase() === inlineTrackedCode.toUpperCase())
+    : null;
 
-    setIsSearching(true);
-    setNotFound(false);
-
-    try {
-      const found = await getOrderByCode(trimmedCode);
-      setTrackedOrder(found);
-      setNotFound(!found);
-    } finally {
-      setIsSearching(false);
+  const handleTrackSubmit = (e) => {
+    e.preventDefault();
+    const clean = trackingCode.trim().toUpperCase();
+    if (!clean) {
+      setTrackingError('Masukkan kode pesanan terlebih dahulu (contoh: LDR-UZJC7).');
+      return;
+    }
+    const found = orders.find((o) => o.order_code.toUpperCase() === clean);
+    if (found) {
+      setTrackingError('');
+      setInlineTrackedCode(found.order_code);
+    } else {
+      setInlineTrackedCode('');
+      setTrackingError(
+        `Kode pesanan "${clean}" tidak ditemukan. Coba gunakan LDR-UZJC7 atau LDR-PD2J3.`
+      );
     }
   };
 
-  useEffect(() => {
-    const unsubscribe = subscribeToRealtimeOrders(async () => {
-      if (trackedOrder?.order_code) {
-        const updated = await getOrderByCode(trackedOrder.order_code);
-        if (updated) setTrackedOrder(updated);
-      }
-    });
-    return () => unsubscribe();
-  }, [trackedOrder?.order_code]);
-
   return (
-    <div className="space-y-16 pb-16">
-      {/* 1. HERO SECTION */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 text-center">
-        <span className="inline-block px-3.5 py-1.5 rounded-full bg-sky-100 text-[#0B5D8F] text-xs font-bold mb-4 shadow-sm">
-          ✨ ANTAR-JEMPUT GRATIS
-        </span>
-        <h1 className="text-4xl sm:text-6xl md:text-[64px] font-extrabold tracking-[-0.03em] leading-[1.12] text-slate-900 pb-1">
-          Cucian bersih, tanpa repot.
-        </h1>
-        <p className="text-slate-600 text-base sm:text-lg mt-4 max-w-2xl mx-auto leading-relaxed">
-          Kami jemput cucianmu, cuci, kering, dan setrika — selesai dalam 48 jam. Pantau setiap tahapnya langsung dari ponsel.
-        </p>
-        <div className="mt-7">
-          <Link
-            to="/pesan"
-            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#0B5D8F] text-white font-bold text-sm hover:bg-[#094a73] transition shadow-md"
-          >
-            Pesan sekarang &rarr;
-          </Link>
-          <p className="text-xs text-slate-400 mt-2">
-            Tanpa minimum order • Bayar setelah cucian selesai
-          </p>
-        </div>
+    <div className="min-h-screen flex flex-col bg-white">
+      <ClientNavbar />
 
-        {/* 3 Gambar Galeri Hero */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-10">
-          <div className="rounded-2xl overflow-hidden shadow-sm h-48 bg-slate-200">
-            <img
-              src="https://images.unsplash.com/photo-1517677208171-0bc6725a3e60?auto=format&fit=crop&w=600&q=80"
-              alt="Handuk bersih terlipat rapi"
-              className="w-full h-full object-cover"
-            />
+      {/* HERO SECTION */}
+      <section className="bg-gradient-to-b from-[#E5F2F8] via-[#EFF7FB] to-white pt-12 pb-16 px-4 sm:px-6">
+        <div className="max-w-4xl mx-auto text-center">
+          <div className="inline-flex items-center gap-1.5 bg-white border border-sky-200 text-[#0B5D8F] text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full mb-5">
+            <span>ANTAR-JEMPUT GRATIS</span>
           </div>
-          <div className="rounded-2xl overflow-hidden shadow-sm h-48 bg-slate-200">
-            <img
-              src="https://images.unsplash.com/photo-1545173190-9f15d2e41271?auto=format&fit=crop&w=600&q=80"
-              alt="Mesin cuci modern"
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div className="rounded-2xl overflow-hidden shadow-sm h-48 bg-slate-200">
-            <img
-              src="https://images.unsplash.com/photo-1582735689369-4fe89db7114c?auto=format&fit=crop&w=600&q=80"
-              alt="Pakaian tergantung rapi"
-              className="w-full h-full object-cover"
-            />
+
+          <h1 className="text-4xl sm:text-6xl md:text-[64px] font-extrabold tracking-[-0.03em] leading-[1.12] pb-1 animate-blue-gradient">
+            Cucian bersih, tanpa repot.
+          </h1>
+          <p className="text-slate-600 text-xs sm:text-sm max-w-xl mx-auto mt-3.5 leading-relaxed">
+            Kami jemput cucianmu, cuci, kering, dan setrika — selesai dalam 48 jam.
+            Pantau setiap tahapnya langsung dari ponsel secara real-time.
+          </p>
+
+          <div className="mt-7 flex flex-col items-center">
+            <Link
+              to="/pesan"
+              className="inline-flex items-center gap-2 bg-[#0B5D8F] hover:bg-[#094E78] text-white text-xs sm:text-sm font-semibold px-6 py-3 rounded-full shadow-md transition-all"
+            >
+              <span>Pesan sekarang →</span>
+            </Link>
+            <span className="text-[11px] text-slate-400 mt-2.5">
+              Tanpa minimum order · Bayar setelah cucian selesai
+            </span>
           </div>
         </div>
       </section>
 
-      {/* 2. LAYANAN KAMI (HARGA JELAS, HASIL RAPI) */}
-      <section id="layanan" className="max-w-6xl mx-auto px-4 sm:px-6 scroll-mt-24">
+      {/* LACAK PESANAN REAL-TIME (CLIENT SIDE) */}
+      <section id="lacak-pesanan" className="py-8 px-4 sm:px-6 max-w-4xl mx-auto w-full">
+        <div className="bg-gradient-to-r from-[#07426A] via-[#0B5583] to-[#0D6296] rounded-3xl p-6 sm:p-8 text-white shadow-lg">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            <div className="md:col-span-6">
+              <div className="inline-flex items-center gap-1.5 bg-white/10 text-sky-200 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full mb-3">
+                <span>● REAL-TIME TRACKING PELANGGAN</span>
+              </div>
+              <h3 className="text-xl sm:text-2xl font-extrabold leading-snug">
+                Di tahap mana cucianmu?
+              </h3>
+              <p className="text-xs text-sky-100/90 mt-2 leading-relaxed">
+                Masukkan kode pesanan yang kamu terima untuk memantau proses pencucian
+                secara langsung tanpa perlu refresh halaman.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-sky-200">
+                <span>Klik kode contoh:</span>
+                {orders.slice(0, 3).map((o) => (
+                  <button
+                    key={o.order_code}
+                    type="button"
+                    onClick={() => {
+                      setTrackingCode(o.order_code);
+                      setInlineTrackedCode(o.order_code);
+                      setTrackingError('');
+                    }}
+                    className="underline font-bold hover:text-white px-2 py-0.5 rounded bg-white/10"
+                  >
+                    {o.order_code}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="md:col-span-6">
+              <form
+                onSubmit={handleTrackSubmit}
+                className="bg-white rounded-2xl p-4 sm:p-5 text-slate-900 shadow-md"
+              >
+                <label className="block text-xs font-bold text-slate-700 mb-2">
+                  Masukkan Kode Pesanan
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={trackingCode}
+                    onChange={(e) => setTrackingCode(e.target.value)}
+                    placeholder="CONTOH: LDR-UZJC7"
+                    className="flex-1 text-xs border border-slate-200 rounded-xl px-3.5 py-2.5 uppercase font-semibold tracking-wider focus:outline-none focus:ring-2 focus:ring-[#0B5D8F]"
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 bg-[#0B5D8F] hover:bg-[#094E78] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-colors"
+                  >
+                    <SearchIcon className="w-3.5 h-3.5" />
+                    <span>Lacak</span>
+                  </button>
+                </div>
+                {trackingError && (
+                  <p className="text-[11px] text-rose-600 font-medium mt-2">
+                    {trackingError}
+                  </p>
+                )}
+              </form>
+            </div>
+          </div>
+
+          {/* HASIL PELACAKAN REAL-TIME LANGSUNG DI HALAMAN PELANGGAN */}
+          {liveTrackedOrder && (
+            <div className="mt-6 bg-white text-slate-900 rounded-2xl p-5 shadow-md border border-sky-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">
+                    ● TERHUBUNG REAL-TIME DENGAN PANEL ADMIN
+                  </span>
+                  <div className="flex items-center gap-2.5 mt-0.5">
+                    <span className="text-lg font-extrabold text-slate-900">
+                      {liveTrackedOrder.order_code}
+                    </span>
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${getStatusBadgeStyle(
+                        liveTrackedOrder.status
+                      )}`}
+                    >
+                      {liveTrackedOrder.status}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      ({liveTrackedOrder.payment_status})
+                    </span>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-xs text-slate-500">{liveTrackedOrder.summary_text}</div>
+                  <div className="text-sm font-extrabold text-slate-900">
+                    {formatRupiah(liveTrackedOrder.total_price)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-7 gap-2 mt-4">
+                {PROGRESS_STEPS.map((step, idx) => {
+                  const currentIdx = PROGRESS_STEPS.findIndex(
+                    (s) => s.key === liveTrackedOrder.status
+                  );
+                  const isDone = currentIdx >= idx;
+                  const isCurrent = currentIdx === idx;
+                  return (
+                    <div
+                      key={step.key}
+                      className={`p-2.5 rounded-xl border text-center ${
+                        isCurrent
+                          ? 'border-[#0B5D8F] bg-sky-50 font-bold text-[#0B5D8F]'
+                          : isDone
+                          ? 'border-emerald-200 bg-emerald-50/40 text-emerald-800'
+                          : 'border-slate-200 bg-slate-50 text-slate-400'
+                      }`}
+                    >
+                      <div className="text-xs font-extrabold mb-1">
+                        {isDone ? '✓' : idx + 1}
+                      </div>
+                      <div className="text-[11px] leading-tight">{step.label}</div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => onInspectOrder(liveTrackedOrder.order_code)}
+                  className="text-xs font-bold text-[#0B5D8F] hover:underline"
+                >
+                  Lihat Riwayat Waktu Lengkap →
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* KATALOG LAYANAN */}
+      <section id="layanan" className="py-12 px-4 sm:px-6 max-w-4xl mx-auto w-full">
         <div className="mb-8">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#0B5D8F]">
-            Layanan Kami
+          <span className="text-[10px] font-bold uppercase tracking-widest text-[#0B5D8F]">
+            LAYANAN KAMI
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
             Harga jelas, hasil rapi
           </h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Pilih layanan sesuai kebutuhan. Semua paket sudah termasuk deterjen, pewangi, dan pengemasan rapi.
-          </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {/* Paket 1: Cuci Kering */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-6 flex flex-col justify-between shadow-sm hover:shadow-md transition">
-            <div>
-              <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#0B5D8F] flex items-center justify-center font-bold mb-4">
-                👕
-              </div>
-              <h3 className="text-base font-extrabold text-slate-900">Cuci Kering</h3>
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                Dicuci, dikeringkan, dan dilipat rapi siap masuk lemari.
-              </p>
-            </div>
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {SERVICES.map((srv) => (
+            <div
+              key={srv.id}
+              className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between shadow-sm"
+            >
               <div>
-                <span className="text-lg font-extrabold text-slate-900">
-                  Rp8.000<span className="text-xs font-normal text-slate-500"> /kg</span>
-                </span>
-                <p className="text-[11px] text-slate-400">Estimasi 24 jam</p>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-9 h-9 rounded-xl bg-[#EAF4F9] flex items-center justify-center text-[#0B5D8F]">
+                    <ShirtIcon className="w-4 h-4" />
+                  </div>
+                  {srv.popular && (
+                    <span className="text-[10px] font-bold bg-[#E6F4F9] text-[#0B5D8F] px-2.5 py-0.5 rounded-full">
+                      Terpopuler
+                    </span>
+                  )}
+                </div>
+                <h3 className="font-bold text-slate-900 text-sm">{srv.name}</h3>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  {srv.description}
+                </p>
               </div>
-              <Link to="/pesan" className="text-xs font-bold text-[#0B5D8F] hover:underline">
-                Pesan &rarr;
-              </Link>
-            </div>
-          </div>
 
-          {/* Paket 2: Cuci Setrika (Terpopuler) */}
-          <div className="bg-white rounded-2xl border-2 border-[#0B5D8F] p-6 flex flex-col justify-between shadow-sm hover:shadow-md transition relative">
-            <span className="absolute top-4 right-4 bg-emerald-50 text-emerald-700 text-[10px] font-extrabold px-2.5 py-1 rounded-full border border-emerald-200">
-              Terpopuler
-            </span>
-            <div>
-              <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#0B5D8F] flex items-center justify-center font-bold mb-4">
-                👔
-              </div>
-              <h3 className="text-base font-extrabold text-slate-900">Cuci Setrika</h3>
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                Paket lengkap: cuci, kering, setrika, dan lipat.
-              </p>
-            </div>
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-              <div>
-                <span className="text-lg font-extrabold text-slate-900">
-                  Rp12.000<span className="text-xs font-normal text-slate-500"> /kg</span>
-                </span>
-                <p className="text-[11px] text-slate-400">Estimasi 2 hari</p>
-              </div>
-              <Link to="/pesan" className="text-xs font-bold text-[#0B5D8F] hover:underline">
-                Pesan &rarr;
-              </Link>
-            </div>
-          </div>
+              <div className="pt-5 mt-5 border-t border-slate-100 flex items-end justify-between">
+                <div>
+                  <div className="text-base font-extrabold text-slate-900">
+                    {formatRupiah(srv.price)}
+                    <span className="text-[11px] font-normal text-slate-400">
+                      {' '}/{srv.unit}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">{srv.estimation}</div>
+                </div>
 
-          {/* Paket 3: Setrika Saja */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-6 flex flex-col justify-between shadow-sm hover:shadow-md transition">
-            <div>
-              <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#0B5D8F] flex items-center justify-center font-bold mb-4">
-                👖
+                <button
+                  type="button"
+                  onClick={() => navigate('/pesan', { state: { preselect: srv.id } })}
+                  className="text-xs font-bold text-[#0B5D8F] hover:text-[#094E78]"
+                >
+                  Pesan →
+                </button>
               </div>
-              <h3 className="text-base font-extrabold text-slate-900">Setrika Saja</h3>
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                Untuk pakaian yang sudah bersih dan hanya perlu disetrika.
-              </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-              <div>
-                <span className="text-lg font-extrabold text-slate-900">
-                  Rp7.000<span className="text-xs font-normal text-slate-500"> /kg</span>
-                </span>
-                <p className="text-[11px] text-slate-400">Estimasi 24 jam</p>
-              </div>
-              <Link to="/pesan" className="text-xs font-bold text-[#0B5D8F] hover:underline">
-                Pesan &rarr;
-              </Link>
-            </div>
-          </div>
-
-          {/* Paket 4: Cuci Sepatu */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-6 flex flex-col justify-between shadow-sm hover:shadow-md transition">
-            <div>
-              <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#0B5D8F] flex items-center justify-center font-bold mb-4">
-                👟
-              </div>
-              <h3 className="text-base font-extrabold text-slate-900">Cuci Sepatu</h3>
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                Bersih menyeluruh sampai sol, dikeringkan dengan aman.
-              </p>
-            </div>
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-              <div>
-                <span className="text-lg font-extrabold text-slate-900">
-                  Rp25.000<span className="text-xs font-normal text-slate-500"> /pasang</span>
-                </span>
-                <p className="text-[11px] text-slate-400">Estimasi 3 hari</p>
-              </div>
-              <Link to="/pesan" className="text-xs font-bold text-[#0B5D8F] hover:underline">
-                Pesan &rarr;
-              </Link>
-            </div>
-          </div>
-
-          {/* Paket 5: Bed Cover & Selimut */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-6 flex flex-col justify-between shadow-sm hover:shadow-md transition">
-            <div>
-              <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#0B5D8F] flex items-center justify-center font-bold mb-4">
-                🛏️
-              </div>
-              <h3 className="text-base font-extrabold text-slate-900">Bed Cover & Selimut</h3>
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                Dicuci terpisah dengan deterjen khusus bahan tebal.
-              </p>
-            </div>
-            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-              <div>
-                <span className="text-lg font-extrabold text-slate-900">
-                  Rp30.000<span className="text-xs font-normal text-slate-500"> /pcs</span>
-                </span>
-                <p className="text-[11px] text-slate-400">Estimasi 3 hari</p>
-              </div>
-              <Link to="/pesan" className="text-xs font-bold text-[#0B5D8F] hover:underline">
-                Pesan &rarr;
-              </Link>
-            </div>
-          </div>
+          ))}
         </div>
       </section>
 
-      {/* 3. CARA KERJA (TIGA LANGKAH, CUCIAN BERES) */}
-      <section id="cara-kerja" className="max-w-6xl mx-auto px-4 sm:px-6 scroll-mt-24">
-        <div className="text-center mb-10">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#0B5D8F]">
-            Cara Kerja
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-            Tiga langkah, cucian beres
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-6 relative shadow-sm">
-            <span className="absolute top-6 right-6 text-3xl font-extrabold text-slate-200">
-              01
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-sky-50 text-[#0B5D8F] flex items-center justify-center font-bold mb-4">
-              📅
-            </div>
-            <h3 className="text-base font-extrabold text-slate-900">Pesan & pilih jadwal</h3>
-            <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-              Tentukan layanan, jumlah, dan jam penjemputan. Cukup satu menit.
-            </p>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-6 relative shadow-sm">
-            <span className="absolute top-6 right-6 text-3xl font-extrabold text-slate-200">
-              02
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-sky-50 text-[#0B5D8F] flex items-center justify-center font-bold mb-4">
-              🛵
-            </div>
-            <h3 className="text-base font-extrabold text-slate-900">Kami jemput & proses</h3>
-            <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-              Kurir mengambil cucianmu, lalu dicuci sesuai paket yang dipilih.
-            </p>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-6 relative shadow-sm">
-            <span className="absolute top-6 right-6 text-3xl font-extrabold text-slate-200">
-              03
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-sky-50 text-[#0B5D8F] flex items-center justify-center font-bold mb-4">
-              ✨
-            </div>
-            <h3 className="text-base font-extrabold text-slate-900">Diantar kembali</h3>
-            <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-              Pantau status dari dicuci sampai diantar, lalu bayar saat terima.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. KOTAK LACAK PESANAN (REAL-TIME TANPA DATA DUMMY) */}
-      <section id="lacak" className="max-w-6xl mx-auto px-4 sm:px-6 scroll-mt-24">
-        <div className="bg-[#062c49] rounded-3xl p-8 sm:p-12 text-white shadow-lg flex flex-col lg:flex-row items-center justify-between gap-8">
-          <div className="max-w-md">
-            <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-sky-200 text-xs font-bold mb-3">
-              🔍 Lacak Pesanan
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold">Di tahap mana cucianmu?</h2>
-            <p className="text-xs sm:text-sm text-sky-100/80 mt-2 leading-relaxed">
-              Masukkan kode pesanan yang kamu terima setelah memesan untuk melihat status terbaru — dijemput, dicuci, disetrika, sampai diantar.
-            </p>
-          </div>
-
-          <div className="w-full lg:w-auto bg-white rounded-2xl p-4 sm:p-5 text-slate-900 shadow-md">
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Kode pesanan
-            </label>
-            <form onSubmit={handleTrack} className="flex flex-col sm:flex-row gap-2">
-              <div className="relative">
-                <input
-                  type="text"
-                  value={searchCode}
-                  onChange={(e) => setSearchCode(e.target.value.toUpperCase())}
-                  placeholder="Masukkan kode pesanan"
-                  className="w-full sm:w-64 pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold uppercase tracking-wider focus:outline-none focus:border-[#0B5D8F]"
-                />
-                <SearchIcon className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-              </div>
-              <button
-                type="submit"
-                disabled={isSearching || !searchCode.trim()}
-                className="px-5 py-2.5 rounded-xl bg-[#0B5D8F] text-white text-xs font-bold hover:bg-[#094a73] transition disabled:opacity-60 cursor-pointer"
-              >
-                {isSearching ? 'Mencari...' : 'Lacak'}
-              </button>
-            </form>
-            <p className="text-[11px] text-slate-400 mt-2 max-w-xs">
-              Kode pesanan diberikan otomatis setelah Anda menyelesaikan pemesanan penjemputan.
-            </p>
-          </div>
-        </div>
-
-        {trackedOrder && (
-          <div className="mt-6">
-            <OrderProgressTracker order={trackedOrder} />
-          </div>
-        )}
-
-        {notFound && (
-          <div className="mt-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold text-center max-w-md mx-auto">
-            Kode pesanan <span className="font-extrabold">{searchCode}</span> tidak ditemukan. Pastikan kode yang dimasukkan sudah sesuai.
-          </div>
-        )}
-      </section>
+      <Footer />
     </div>
   );
 }
