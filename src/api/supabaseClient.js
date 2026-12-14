@@ -1,7 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// Bersihkan akhiran /rest/v1 jika ikut tersalin dari halaman Data API Supabase
+const rawSupabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
+const supabaseUrl = rawSupabaseUrl
+  .replace(/\/rest\/v1\/?$/i, '')
+  .replace(/\/+$/, '');
+
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
@@ -218,8 +223,9 @@ export async function getOrderByCode(code) {
 }
 
 export function subscribeToRealtimeOrders(callback) {
+  const uniqueChannelName = `realtime-orders-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   const channel = supabase
-    .channel('realtime-orders-channel')
+    .channel(uniqueChannelName)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'orders' },
