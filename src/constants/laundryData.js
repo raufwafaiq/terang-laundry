@@ -95,53 +95,6 @@ export const PROGRESS_STEPS = [
   }
 ];
 
-export const INITIAL_ORDERS = [
-  {
-    id: 'ord-1',
-    order_code: 'LDR-UZJC7',
-    customer_name: 'miiwmi4-bit',
-    customer_phone: '01234567',
-    pickup_address: 'Jl. Melati No. 12, Jakarta',
-    pickup_schedule: 'jadwal 22 Jan, 14.01',
-    date_label: '18 November 2026',
-    notes: 'jjj',
-    summary_text: '3kg Cuci Kering',
-    total_price: 24000,
-    status: 'Dicuci',
-    payment_status: 'Lunas',
-    status_history: [
-      { status: 'Menunggu konfirmasi', time: '10:15' },
-      { status: 'Dijemput kurir', time: '11:30' },
-      { status: 'Dicuci', time: '14:01' }
-    ]
-  },
-  {
-    id: 'ord-2',
-    order_code: 'LDR-PD2J3',
-    customer_name: 'miiwmi4-bit',
-    customer_phone: '082317039697',
-    pickup_address: 'Jl. Kebon Jeruk Raya No. 88',
-    pickup_schedule: 'jadwal 18 Nov, 13.56',
-    date_label: '18 November 2026',
-    notes: 'ituqh ajlan manaoun',
-    summary_text: '4kg Cuci Kering +1 lainnya',
-    total_price: 82000,
-    status: 'Siap',
-    payment_status: 'Lunas',
-    status_history: [
-      { status: 'Menunggu konfirmasi', time: '08:00' },
-      { status: 'Dijemput kurir', time: '09:15' },
-      { status: 'Dicuci', time: '10:30' },
-      { status: 'Disetrika & dilipat', time: '12:20' },
-      { status: 'Siap', time: '13:56' }
-    ]
-  }
-];
-
-export function formatRupiah(amount) {
-  return 'Rp' + Number(amount || 0).toLocaleString('id-ID');
-}
-
 export function getStatusBadgeStyle(status) {
   switch (status) {
     case 'Dicuci':

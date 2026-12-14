@@ -1,74 +1,102 @@
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShirtIcon } from './Icons';
-import { getClientSession, logoutClient } from '../api/supabaseClient';
+import { supabase, isAdminEmail, logoutClient } from '../api/supabaseClient';
 
 export default function ClientNavbar() {
   const location = useLocation();
-  const clientUser = getClientSession();
+  const navigate = useNavigate();
+  const [user, setUser] = useState(null);
 
-  const handleLogout = () => {
-    logoutClient();
-    window.location.reload();
+  useEffect(() => {
+    const loadUser = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        if (isAdminEmail(session.user.email)) {
+          await logoutClient();
+          setUser(null);
+        } else {
+          setUser(session.user);
+        }
+      }
+    };
+
+    loadUser();
+
+    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user) {
+        if (isAdminEmail(session.user.email)) {
+          await logoutClient();
+          setUser(null);
+        } else {
+          setUser(session.user);
+        }
+      } else {
+        setUser(null);
+      }
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    await logoutClient();
+    setUser(null);
+    navigate('/');
   };
 
+  const displayName =
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    user?.email?.split('@')[0];
+
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#0B5D8F] flex items-center justify-center text-white shadow-sm">
-            <ShirtIcon className="w-4 h-4" />
+          <div className="w-9 h-9 rounded-xl bg-[#0B5D8F] text-white flex items-center justify-center shadow-sm">
+            <ShirtIcon className="w-5 h-5" />
           </div>
-          <span className="font-bold text-slate-900 text-sm sm:text-base tracking-tight">
-            Terang Laundry
+          <span className="font-extrabold text-lg tracking-tight text-slate-900">
+            Terang<span className="text-[#0B5D8F]">Laundry</span>
           </span>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-600">
-          <a href="/#layanan" className="hover:text-[#0B5D8F]">Layanan</a>
-          <a href="/#cara-kerja" className="hover:text-[#0B5D8F]">Cara Kerja</a>
-          <a href="/#lacak-pesanan" className="hover:text-[#0B5D8F]">Lacak Pesanan</a>
+        <nav className="flex items-center gap-4 sm:gap-6 text-sm font-semibold">
           <Link
-            to="/pesanan-saya"
-            className={
-              location.pathname === '/pesanan-saya'
-                ? 'text-[#0B5D8F] font-bold'
-                : 'hover:text-[#0B5D8F]'
-            }
+            to="/"
+            className={location.pathname === '/' ? 'text-[#0B5D8F]' : 'text-slate-600 hover:text-slate-900'}
           >
-            Pesanan Saya
+            Layanan
           </Link>
-        </nav>
+          <Link
+            to="/pesan"
+            className={location.pathname === '/pesan' ? 'text-[#0B5D8F]' : 'text-slate-600 hover:text-slate-900'}
+          >
+            Pesan Sekarang
+          </Link>
 
-        <div className="flex items-center gap-2.5">
-          {clientUser ? (
-            <>
-              <span className="text-xs text-slate-600 hidden sm:inline">
-                Halo, <strong>{clientUser.name}</strong>
-              </span>
+          {user ? (
+            <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
+              <span className="text-slate-700 hidden sm:inline">Halo, {displayName}</span>
               <button
-                type="button"
                 onClick={handleLogout}
-                className="text-xs font-medium text-slate-500 hover:text-rose-600 px-2.5 py-1.5"
+                className="px-3.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer"
               >
                 Keluar
               </button>
-            </>
+            </div>
           ) : (
             <Link
               to="/login"
-              className="text-xs font-medium text-slate-600 hover:text-slate-900 px-2.5 py-1.5"
+              className="px-4 py-2 rounded-xl bg-[#0B5D8F] text-white hover:bg-[#094a73] transition shadow-sm"
             >
               Masuk
             </Link>
           )}
-          <Link
-            to="/pesan"
-            className="text-xs font-semibold bg-[#0B5D8F] hover:bg-[#094E78] text-white px-3.5 py-2 rounded-lg transition-colors shadow-sm"
-          >
-            Pesan Sekarang
-          </Link>
-        </div>
+        </nav>
       </div>
     </header>
   );
