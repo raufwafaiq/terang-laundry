@@ -16,7 +16,10 @@ export function isAdminEmail(email) {
   return adminList.includes(email.trim().toLowerCase());
 }
 
-// Login dengan Google OAuth
+// ==========================================
+// AUTENTIKASI PELANGGAN (GOOGLE & EMAIL)
+// ==========================================
+
 export async function loginWithGoogle() {
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
@@ -31,7 +34,6 @@ export async function loginWithGoogle() {
   return data;
 }
 
-// Login manual dengan Email & Sandi (dengan verifikasi admin & kredensial)
 export async function loginWithEmail(email, password) {
   if (isAdminEmail(email)) {
     throw new Error('Akun admin tidak diizinkan masuk melalui halaman pelanggan.');
@@ -60,7 +62,6 @@ export async function loginWithEmail(email, password) {
   return data.user;
 }
 
-// Daftar akun baru pelanggan
 export async function registerWithEmail(fullName, email, password) {
   if (isAdminEmail(email)) {
     throw new Error('Email ini terdaftar sebagai admin dan tidak dapat digunakan untuk akun pelanggan.');
@@ -86,12 +87,119 @@ export async function registerWithEmail(fullName, email, password) {
   return data;
 }
 
-// Keluar (Logout)
 export async function logoutClient() {
   await supabase.auth.signOut();
 }
 
-// Lacak pesanan asli dari database Supabase (tanpa data dummy)
+export async function getClientSession() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.user && !isAdminEmail(session.user.email)) {
+    return session.user;
+  }
+  return null;
+}
+
+// ==========================================
+// AUTENTIKASI ADMIN (KHUSUS /admin/login)
+// ==========================================
+
+export async function loginAdmin(email, password) {
+  if (!isAdminEmail(email)) {
+    throw new Error('Email ini tidak memiliki akses sebagai admin.');
+  }
+
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+
+  if (error) {
+    throw new Error('Email atau kata sandi admin salah.');
+  }
+
+  return data.user;
+}
+
+export async function logoutAdmin() {
+  await supabase.auth.signOut();
+}
+
+export async function getAdminSession() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.user && isAdminEmail(session.user.email)) {
+    return session.user;
+  }
+  return null;
+}
+
+// ==========================================
+// OPERASI DATA PESANAN SUPABASE (TANPA DUMMY)
+// ==========================================
+
+function generateOrderCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let randomPart = '';
+  for (let i = 0; i < 5; i++) {
+    randomPart += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return `LDR-${randomPart}`;
+}
+
+export async function fetchAllOrders() {
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Gagal memuat daftar pesanan:', error.message);
+    return [];
+  }
+
+  return data || [];
+}
+
+export async function createNewOrder(orderPayload) {
+  const payloadWithCode = {
+    ...orderPayload,
+    order_code: orderPayload.order_code || generateOrderCode(),
+    status: orderPayload.status || 'Menunggu Penjemputan',
+  };
+
+  const { data, error } = await supabase
+    .from('orders')
+    .insert([payloadWithCode])
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(error.message || 'Gagal membuat pesanan baru.');
+  }
+
+  return data;
+}
+
+export async function updateOrderStatus(orderIdOrCode, newStatus) {
+  const isUuid =
+    typeof orderIdOrCode === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderIdOrCode);
+
+  const query = supabase
+    .from('orders')
+    .update({ status: newStatus })
+    .eq(isUuid ? 'id' : 'order_code', orderIdOrCode)
+    .select()
+    .single();
+
+  const { data, error } = await query;
+
+  if (error) {
+    throw new Error(error.message || 'Gagal memperbarui status pesanan.');
+  }
+
+  return data;
+}
+
 export async function getOrderByCode(code) {
   if (!code || !code.trim()) return null;
 
@@ -102,17 +210,16 @@ export async function getOrderByCode(code) {
     .maybeSingle();
 
   if (error) {
-    console.error('Gagal mengambil data pesanan:', error.message);
+    console.error('Gagal melacak pesanan:', error.message);
     return null;
   }
 
   return data;
 }
 
-// Langganan update status pesanan secara real-time
 export function subscribeToRealtimeOrders(callback) {
   const channel = supabase
-    .channel('realtime-orders-client')
+    .channel('realtime-orders-channel')
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'orders' },
