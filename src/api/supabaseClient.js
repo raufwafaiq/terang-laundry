@@ -205,11 +205,19 @@ export async function createNewOrder(orderPayload) {
       ? crypto.randomUUID()
       : `ord-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
+  const formattedDate = new Date().toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
   const payloadWithCode = {
     ...orderPayload,
     id: orderPayload.id || generatedId,
     order_code: orderPayload.order_code || generateOrderCode(),
-    status: orderPayload.status || 'Menunggu Penjemputan',
+    date_label: orderPayload.date_label || formattedDate,
+    status: orderPayload.status || 'Menunggu konfirmasi',
+    payment_status: orderPayload.payment_status || 'Belum Lunas',
   };
 
   const { data, error } = await supabase
