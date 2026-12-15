@@ -28,7 +28,7 @@ export default function App() {
   useEffect(() => {
     fetchAllOrders().then(setOrders);
     const unsubscribe = subscribeToRealtimeOrders(() => {
-    fetchAllOrders().then(setOrders);
+      fetchAllOrders().then(setOrders);
     });
     return () => unsubscribe();
   }, []);
@@ -98,6 +98,7 @@ export default function App() {
             <AdminProtectedRoute>
               <AdminDashboardPage
                 orders={orders}
+                onCreateOrder={handleCreateOrder}
                 onUpdateStatus={handleUpdateStatus}
                 onTogglePayment={handleTogglePayment}
                 onInspectOrder={(code) => setInspectedOrderCode(code)}
