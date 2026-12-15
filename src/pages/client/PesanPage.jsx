@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ClientNavbar from '../../components/ClientNavbar';
 import Footer from '../../components/Footer';
 import { SERVICES, formatRupiah } from '../../constants/laundryData';
+import { getClientSession } from '../../api/supabaseClient';
 
 export default function PesanPage({ onCreateOrder }) {
   const location = useLocation();
@@ -17,11 +18,23 @@ export default function PesanPage({ onCreateOrder }) {
     return init;
   });
 
-  const [customerName, setCustomerName] = useState('miiwmi4-bit');
-  const [customerPhone, setCustomerPhone] = useState('082317039697');
-  const [pickupAddress, setPickupAddress] = useState('Jl. Melati No. 12, Jakarta');
-  const [pickupSchedule, setPickupSchedule] = useState('Besok, 10.00');
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [pickupAddress, setPickupAddress] = useState('');
+  const [pickupSchedule, setPickupSchedule] = useState('');
   const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // Isi otomatis nama jika pelanggan sedang login
+  useEffect(() => {
+    getClientSession().then((user) => {
+      if (user) {
+        const name = user.user_metadata?.full_name || user.user_metadata?.name || '';
+        if (name) setCustomerName((prev) => prev || name);
+      }
+    });
+  }, []);
 
   const handleQtyChange = (id, delta) => {
     setQuantities((prev) => ({
@@ -39,31 +52,39 @@ export default function PesanPage({ onCreateOrder }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (selectedItems.length === 0) return;
+    if (selectedItems.length === 0 || submitting) return;
 
-    const first = selectedItems[0];
-    const unitLabel = first.unit === 'kg' ? 'kg' : ` ${first.unit}`;
-    const summaryText =
-      selectedItems.length > 1
-        ? `${first.qty}${unitLabel} ${first.name} +${selectedItems.length - 1} lainnya`
-        : `${first.qty}${unitLabel} ${first.name}`;
+    setErrorMsg('');
+    setSubmitting(true);
 
-    const created = await onCreateOrder({
-      customer_name: customerName,
-      customer_phone: customerPhone,
-      pickup_address: pickupAddress,
-      pickup_schedule: `jadwal ${pickupSchedule}`,
-      notes,
-      summary_text: summaryText,
-      total_price: totalPrice
-    });
+    try {
+      const first = selectedItems[0];
+      const unitLabel = first.unit === 'kg' ? 'kg' : ` ${first.unit}`;
+      const summaryText =
+        selectedItems.length > 1
+          ? `${first.qty}${unitLabel} ${first.name} +${selectedItems.length - 1} lainnya`
+          : `${first.qty}${unitLabel} ${first.name}`;
 
-    navigate('/pesanan-saya', { state: { newOrderCode: created.order_code } });
+      const created = await onCreateOrder({
+        customer_name: customerName.trim(),
+        customer_phone: customerPhone.trim(),
+        pickup_address: pickupAddress.trim(),
+        pickup_schedule: pickupSchedule.trim(),
+        notes: notes.trim(),
+        summary_text: summaryText,
+        total_price: totalPrice
+      });
+
+      navigate('/pesanan-saya', { state: { newOrderCode: created.order_code } });
+    } catch (err) {
+      setErrorMsg(err.message || 'Gagal mengirim pesanan. Silakan coba lagi.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F8FA]">
-      {/* MENGGUNAKAN CLIENT NAVBAR (MURNI SISI PELANGGAN) */}
       <ClientNavbar />
 
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-8 pb-16">
@@ -75,6 +96,12 @@ export default function PesanPage({ onCreateOrder }) {
             Pilih layanan dan jumlahnya, lalu isi detail penjemputan.
           </p>
         </div>
+
+        {errorMsg && (
+          <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+            {errorMsg}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
@@ -94,7 +121,7 @@ export default function PesanPage({ onCreateOrder }) {
                         {srv.name}
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">
-                        {formatRupiah(srv.price)}/{srv.unit} · {srv.estimation}
+                        {formatRupiah(srv.price)}/{srv.unit} · {srv.estimation || srv.estimate}
                       </div>
                     </div>
 
@@ -102,7 +129,7 @@ export default function PesanPage({ onCreateOrder }) {
                       <button
                         type="button"
                         onClick={() => handleQtyChange(srv.id, -1)}
-                        className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100"
+                        className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
                       >
                         -
                       </button>
@@ -112,7 +139,7 @@ export default function PesanPage({ onCreateOrder }) {
                       <button
                         type="button"
                         onClick={() => handleQtyChange(srv.id, 1)}
-                        className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100"
+                        className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
                       >
                         +
                       </button>
@@ -133,6 +160,7 @@ export default function PesanPage({ onCreateOrder }) {
                   required
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Masukkan nama lengkap Anda"
                   className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5"
                 />
               </div>
@@ -143,6 +171,7 @@ export default function PesanPage({ onCreateOrder }) {
                   required
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="Contoh: 081234567890"
                   className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5"
                 />
               </div>
@@ -153,6 +182,7 @@ export default function PesanPage({ onCreateOrder }) {
                   required
                   value={pickupAddress}
                   onChange={(e) => setPickupAddress(e.target.value)}
+                  placeholder="Nama jalan, nomor rumah, RT/RW"
                   className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5"
                 />
               </div>
@@ -163,6 +193,7 @@ export default function PesanPage({ onCreateOrder }) {
                   required
                   value={pickupSchedule}
                   onChange={(e) => setPickupSchedule(e.target.value)}
+                  placeholder="Contoh: Besok, 10.00 WIB"
                   className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5"
                 />
               </div>
@@ -188,14 +219,14 @@ export default function PesanPage({ onCreateOrder }) {
             </div>
             <button
               type="submit"
-              disabled={selectedItems.length === 0}
-              className={`w-full py-3 rounded-xl text-xs font-bold text-white ${
-                selectedItems.length > 0
+              disabled={selectedItems.length === 0 || submitting}
+              className={`w-full py-3 rounded-xl text-xs font-bold text-white cursor-pointer ${
+                selectedItems.length > 0 && !submitting
                   ? 'bg-[#0B5D8F] hover:bg-[#094E78]'
                   : 'bg-[#82AEC7] cursor-not-allowed'
               }`}
             >
-              Kirim pesanan
+              {submitting ? 'Mengirim pesanan...' : 'Kirim pesanan'}
             </button>
             <p className="text-[11px] text-slate-400 mt-2.5">
               ⓘ Total final ditimbang saat cucian tiba di outlet.

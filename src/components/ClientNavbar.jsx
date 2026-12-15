@@ -1,15 +1,44 @@
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShirtIcon } from './Icons';
-import { getClientSession, logoutClient } from '../api/supabaseClient';
+import { supabase, isAdminEmail, logoutClient } from '../api/supabaseClient';
 
 export default function ClientNavbar() {
   const location = useLocation();
-  const clientUser = getClientSession();
+  const navigate = useNavigate();
+  const [clientUser, setClientUser] = useState(null);
 
-  const handleLogout = () => {
-    logoutClient();
-    window.location.reload();
+  useEffect(() => {
+    const syncUser = (session) => {
+      if (session?.user && !isAdminEmail(session.user.email)) {
+        const displayName =
+          session.user.user_metadata?.full_name ||
+          session.user.user_metadata?.name ||
+          session.user.email?.split('@')[0] ||
+          'Pelanggan';
+        setClientUser({ ...session.user, name: displayName });
+      } else {
+        setClientUser(null);
+      }
+    };
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      syncUser(session);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      syncUser(session);
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    await logoutClient();
+    setClientUser(null);
+    navigate('/');
   };
 
   return (
@@ -49,7 +78,7 @@ export default function ClientNavbar() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="text-xs font-medium text-slate-500 hover:text-rose-600 px-2.5 py-1.5"
+                className="text-xs font-medium text-slate-500 hover:text-rose-600 px-2.5 py-1.5 cursor-pointer"
               >
                 Keluar
               </button>

@@ -219,19 +219,26 @@ export async function createNewOrder(orderPayload) {
   return data;
 }
 
-export async function updateOrderStatus(orderIdOrCode, newStatus) {
+export async function updateOrderStatus(orderIdOrCode, newStatus = null, newPaymentStatus = null) {
+  const updates = {};
+  if (newStatus !== null && newStatus !== undefined) {
+    updates.status = newStatus;
+  }
+  if (newPaymentStatus !== null && newPaymentStatus !== undefined) {
+    updates.payment_status = newPaymentStatus;
+  }
+  if (Object.keys(updates).length === 0) return null;
+
   const isUuid =
     typeof orderIdOrCode === 'string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderIdOrCode);
 
-  const query = supabase
+  const { data, error } = await supabase
     .from('orders')
-    .update({ status: newStatus })
+    .update(updates)
     .eq(isUuid ? 'id' : 'order_code', orderIdOrCode)
     .select()
     .single();
-
-  const { data, error } = await query;
 
   if (error) {
     throw new Error(error.message || 'Gagal memperbarui status pesanan.');

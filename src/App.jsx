@@ -27,8 +27,8 @@ export default function App() {
 
   useEffect(() => {
     fetchAllOrders().then(setOrders);
-    const unsubscribe = subscribeToRealtimeOrders((updatedOrders) => {
-      setOrders(updatedOrders);
+    const unsubscribe = subscribeToRealtimeOrders(() => {
+    fetchAllOrders().then(setOrders);
     });
     return () => unsubscribe();
   }, []);
