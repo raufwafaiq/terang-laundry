@@ -1,8 +1,29 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { ShirtIcon, ShieldIcon } from './Icons';
+import { supabase, isAdminEmail, logoutAdmin } from '../api/supabaseClient';
 
-export default function AdminNavbar({ adminName = "M. Ra'uf Wafaiq" }) {
+export default function AdminNavbar({ adminName = 'Administrator' }) {
+  const navigate = useNavigate();
+  const [displayName, setDisplayName] = useState(adminName);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user && isAdminEmail(session.user.email)) {
+        const name =
+          session.user.user_metadata?.full_name ||
+          session.user.user_metadata?.name ||
+          session.user.email;
+        setDisplayName(name);
+      }
+    });
+  }, []);
+
+  const handleLogout = async () => {
+    await logoutAdmin();
+    navigate('/admin/login', { replace: true });
+  };
+
   return (
     <header className="bg-gradient-to-r from-[#07426A] via-[#0B5583] to-[#0D6296] text-white shadow-sm">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-3.5">
@@ -23,19 +44,14 @@ export default function AdminNavbar({ adminName = "M. Ra'uf Wafaiq" }) {
           </Link>
 
           <div className="flex items-center gap-4 text-xs">
-            <span className="text-sky-100 hidden sm:inline">{adminName}</span>
-            <Link
-              to="/"
-              className="bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg text-white font-medium transition-colors"
-            >
-              ↗ Lihat Situs Pelanggan
-            </Link>
-            <Link
-              to="/login"
-              className="text-sky-100 hover:text-white font-medium transition-colors"
+            <span className="text-sky-100 hidden sm:inline">{displayName}</span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="text-sky-100 hover:text-white font-medium transition-colors cursor-pointer"
             >
               Keluar
-            </Link>
+            </button>
           </div>
         </div>
 

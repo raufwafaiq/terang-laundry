@@ -8,7 +8,13 @@ const supabaseUrl = rawSupabaseUrl
 
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+});
 
 // Mengecek apakah email termasuk dalam daftar admin di environment variables
 export function isAdminEmail(email) {
@@ -211,6 +217,9 @@ export async function createNewOrder(orderPayload) {
     year: 'numeric',
   });
 
+  const hasExplicitOwner = Object.prototype.hasOwnProperty.call(orderPayload, 'user_id');
+  const clientUser = hasExplicitOwner ? null : await getClientSession();
+
   const payloadWithCode = {
     ...orderPayload,
     id: orderPayload.id || generatedId,
@@ -218,6 +227,8 @@ export async function createNewOrder(orderPayload) {
     date_label: orderPayload.date_label || formattedDate,
     status: orderPayload.status || 'Menunggu konfirmasi',
     payment_status: orderPayload.payment_status || 'Belum Lunas',
+    user_id: hasExplicitOwner ? orderPayload.user_id : (clientUser?.id || null),
+    user_email: hasExplicitOwner ? (orderPayload.user_email || null) : (clientUser?.email || null),
   };
 
   const { data, error } = await supabase

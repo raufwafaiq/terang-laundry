@@ -10,6 +10,24 @@ import {
   getStatusBadgeStyle
 } from '../../constants/laundryData';
 
+function resolveStepIndex(status) {
+  if (!status) return -1;
+  const normalized = status.trim().toLowerCase();
+
+  // Tangani nama status lama agar indikator tahap tetap menyala akurat
+  const aliasMap = {
+    'menunggu penjemputan': 'menunggu konfirmasi',
+    dijemput: 'dijemput kurir'
+  };
+  const target = aliasMap[normalized] || normalized;
+
+  return PROGRESS_STEPS.findIndex(
+    (s) =>
+      (s.key && s.key.toLowerCase() === target) ||
+      (s.label && s.label.toLowerCase() === target)
+  );
+}
+
 export default function HomePage({ orders, onInspectOrder }) {
   const [trackingCode, setTrackingCode] = useState('');
   const [inlineTrackedCode, setInlineTrackedCode] = useState('');
@@ -21,11 +39,15 @@ export default function HomePage({ orders, onInspectOrder }) {
     ? orders.find((o) => o.order_code.toUpperCase() === inlineTrackedCode.toUpperCase())
     : null;
 
+  const currentStepIdx = liveTrackedOrder
+    ? resolveStepIndex(liveTrackedOrder.status)
+    : -1;
+
   const handleTrackSubmit = (e) => {
     e.preventDefault();
     const clean = trackingCode.trim().toUpperCase();
     if (!clean) {
-      setTrackingError('Masukkan kode pesanan terlebih dahulu (contoh: LDR-UZJC7).');
+      setTrackingError('Masukkan kode pesanan terlebih dahulu (format: LDR-XXXXX).');
       return;
     }
     const found = orders.find((o) => o.order_code.toUpperCase() === clean);
@@ -35,7 +57,7 @@ export default function HomePage({ orders, onInspectOrder }) {
     } else {
       setInlineTrackedCode('');
       setTrackingError(
-        `Kode pesanan "${clean}" tidak ditemukan. Coba gunakan LDR-UZJC7 atau LDR-PD2J3.`
+        `Kode pesanan "${clean}" tidak ditemukan. Periksa kembali kode pesanan Anda.`
       );
     }
   };
@@ -88,23 +110,6 @@ export default function HomePage({ orders, onInspectOrder }) {
                 Masukkan kode pesanan yang kamu terima untuk memantau proses pencucian
                 secara langsung tanpa perlu refresh halaman.
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-sky-200">
-                <span>Klik kode contoh:</span>
-                {orders.slice(0, 3).map((o) => (
-                  <button
-                    key={o.order_code}
-                    type="button"
-                    onClick={() => {
-                      setTrackingCode(o.order_code);
-                      setInlineTrackedCode(o.order_code);
-                      setTrackingError('');
-                    }}
-                    className="underline font-bold hover:text-white px-2 py-0.5 rounded bg-white/10"
-                  >
-                    {o.order_code}
-                  </button>
-                ))}
-              </div>
             </div>
 
             <div className="md:col-span-6">
@@ -120,12 +125,12 @@ export default function HomePage({ orders, onInspectOrder }) {
                     type="text"
                     value={trackingCode}
                     onChange={(e) => setTrackingCode(e.target.value)}
-                    placeholder="CONTOH: LDR-UZJC7"
+                    placeholder="CONTOH: LDR-XXXXX"
                     className="flex-1 text-xs border border-slate-200 rounded-xl px-3.5 py-2.5 uppercase font-semibold tracking-wider focus:outline-none focus:ring-2 focus:ring-[#0B5D8F]"
                   />
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1.5 bg-[#0B5D8F] hover:bg-[#094E78] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-colors"
+                    className="inline-flex items-center gap-1.5 bg-[#0B5D8F] hover:bg-[#094E78] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-colors cursor-pointer"
                   >
                     <SearchIcon className="w-3.5 h-3.5" />
                     <span>Lacak</span>
@@ -174,15 +179,12 @@ export default function HomePage({ orders, onInspectOrder }) {
 
               <div className="grid grid-cols-2 sm:grid-cols-7 gap-2 mt-4">
                 {PROGRESS_STEPS.map((step, idx) => {
-                  const currentIdx = PROGRESS_STEPS.findIndex(
-                    (s) => s.key === liveTrackedOrder.status
-                  );
-                  const isDone = currentIdx >= idx;
-                  const isCurrent = currentIdx === idx;
+                  const isDone = currentStepIdx >= idx;
+                  const isCurrent = currentStepIdx === idx;
                   return (
                     <div
                       key={step.key}
-                      className={`p-2.5 rounded-xl border text-center ${
+                      className={`p-2.5 rounded-xl border text-center transition-colors ${
                         isCurrent
                           ? 'border-[#0B5D8F] bg-sky-50 font-bold text-[#0B5D8F]'
                           : isDone
@@ -203,7 +205,7 @@ export default function HomePage({ orders, onInspectOrder }) {
                 <button
                   type="button"
                   onClick={() => onInspectOrder(liveTrackedOrder.order_code)}
-                  className="text-xs font-bold text-[#0B5D8F] hover:underline"
+                  className="text-xs font-bold text-[#0B5D8F] hover:underline cursor-pointer"
                 >
                   Lihat Riwayat Waktu Lengkap →
                 </button>
@@ -261,7 +263,7 @@ export default function HomePage({ orders, onInspectOrder }) {
                 <button
                   type="button"
                   onClick={() => navigate('/pesan', { state: { preselect: srv.id } })}
-                  className="text-xs font-bold text-[#0B5D8F] hover:text-[#094E78]"
+                  className="text-xs font-bold text-[#0B5D8F] hover:text-[#094E78] cursor-pointer"
                 >
                   Pesan →
                 </button>
