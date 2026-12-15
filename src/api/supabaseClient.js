@@ -200,8 +200,14 @@ export async function fetchAllOrders() {
 }
 
 export async function createNewOrder(orderPayload) {
+  const generatedId =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `ord-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
   const payloadWithCode = {
     ...orderPayload,
+    id: orderPayload.id || generatedId,
     order_code: orderPayload.order_code || generateOrderCode(),
     status: orderPayload.status || 'Menunggu Penjemputan',
   };

@@ -16,30 +16,32 @@ export default function LoginPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const navigate = useNavigate();
 
-  // Tangani redirect setelah login Google dan blokir akun admin
   useEffect(() => {
-    const checkSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        if (isAdminEmail(session.user.email)) {
+    const handleSessionCheck = async (session) => {
+      if (!session?.user) return;
+
+      const isOAuthAttempt = sessionStorage.getItem('client_oauth_pending') === '1';
+
+      if (isAdminEmail(session.user.email)) {
+        if (isOAuthAttempt) {
+          sessionStorage.removeItem('client_oauth_pending');
           await supabase.auth.signOut();
           setErrorMsg('Akses ditolak: Akun admin tidak diizinkan masuk melalui halaman pelanggan.');
-        } else {
-          navigate('/pesanan-saya', { replace: true });
         }
+        return;
       }
+
+      sessionStorage.removeItem('client_oauth_pending');
+      navigate('/pesanan-saya', { replace: true });
     };
 
-    checkSession();
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      handleSessionCheck(session);
+    });
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'SIGNED_IN' && session?.user) {
-        if (isAdminEmail(session.user.email)) {
-          await supabase.auth.signOut();
-          setErrorMsg('Akses ditolak: Akun admin tidak diizinkan masuk melalui halaman pelanggan.');
-        } else {
-          navigate('/pesanan-saya', { replace: true });
-        }
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN') {
+        handleSessionCheck(session);
       }
     });
 
@@ -52,8 +54,10 @@ export default function LoginPage() {
     setErrorMsg('');
     setLoading(true);
     try {
+      sessionStorage.setItem('client_oauth_pending', '1');
       await loginWithGoogle();
     } catch (err) {
+      sessionStorage.removeItem('client_oauth_pending');
       setErrorMsg(err.message || 'Gagal menghubungkan ke akun Google.');
       setLoading(false);
     }
@@ -146,7 +150,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-2.5 text-[11px] font-semibold text-slate-400 hover:text-slate-700"
+                className="absolute right-3 top-2.5 text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 {showPassword ? 'Hide' : 'Show'}
               </button>
