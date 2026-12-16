@@ -23,9 +23,8 @@ export default function Footer() {
           <div>
             <h4 className="font-bold text-sm text-slate-900 mb-3">NAVIGASI</h4>
             <ul className="space-y-2 text-sm text-slate-600">
-              <li><Link to="/" className="hover:text-[#0B5D8F]">Layanan</Link></li>
-              <li><Link to="/" className="hover:text-[#0B5D8F]">Cara Kerja</Link></li>
-              <li><Link to="/" className="hover:text-[#0B5D8F]">Lacak Pesanan</Link></li>
+              <li><a href="/#layanan" className="hover:text-[#0B5D8F]">Layanan</a></li>
+              <li><a href="/#lacak-pesanan" className="hover:text-[#0B5D8F]">Lacak Pesanan</a></li>
               <li><Link to="/pesan" className="hover:text-[#0B5D8F]">Pesan Sekarang</Link></li>
             </ul>
           </div>
@@ -33,9 +32,9 @@ export default function Footer() {
           <div>
             <h4 className="font-bold text-sm text-slate-900 mb-3">UNTUK PELANGGAN</h4>
             <ul className="space-y-2 text-sm text-slate-600">
-              <li><Link to="/" className="hover:text-[#0B5D8F]">Pesanan Saya</Link></li>
+              <li><Link to="/pesanan-saya" className="hover:text-[#0B5D8F]">Pesanan Saya</Link></li>
               <li><Link to="/login" className="hover:text-[#0B5D8F]">Masuk</Link></li>
-              <li><Link to="/login" className="hover:text-[#0B5D8F]">Daftar akun</Link></li>
+              <li><Link to="/register" className="hover:text-[#0B5D8F]">Daftar akun</Link></li>
             </ul>
             <p className="text-xs text-slate-400 mt-3 leading-relaxed">
               Pembayaran dilakukan setelah cucian selesai (tunai atau transfer).
