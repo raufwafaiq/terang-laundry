@@ -55,7 +55,6 @@ export default function ClientNavbar() {
 
         <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-600">
           <a href="/#layanan" className="hover:text-[#0B5D8F]">Layanan</a>
-          <a href="/#cara-kerja" className="hover:text-[#0B5D8F]">Cara Kerja</a>
           <a href="/#lacak-pesanan" className="hover:text-[#0B5D8F]">Lacak Pesanan</a>
           <Link
             to="/pesanan-saya"
